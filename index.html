@@ -63,7 +63,7 @@
   .screen{position:absolute; inset:0; display:flex; flex-direction:column;
     align-items:center; justify-content:center; gap:var(--gap-4);
     padding:calc(var(--gap-5) + env(safe-area-inset-top)) var(--gap-5) calc(var(--gap-5) + env(safe-area-inset-bottom));
-    transition:opacity .35s ease, visibility .35s; opacity:1; visibility:visible;}
+    transition:opacity .35s ease, visibility .35s; opacity:1; visibility:visible; z-index:30;}
   .screen.is-hidden{opacity:0; visibility:hidden; pointer-events:none;}
   .panel{
     background:linear-gradient(180deg, rgba(29,24,21,.92), rgba(20,17,15,.96));
@@ -147,7 +147,7 @@
   .action-btn:active, .action-btn.is-active{border-color:var(--candle); background:rgba(201,162,94,.2);}
   .action-btn svg{width:26px; height:26px;}
   .action-btn small{display:block; font-size:.62rem; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); margin-top:2px;}
-  #stageWrap{position:absolute; inset:0; display:grid; place-items:center; z-index:10;}
+  #stageWrap{position:absolute; inset:0; display:grid; place-items:center; z-index:5;}
   #gameCanvas{display:block; width:100%; height:100%; touch-action:none; background:#0d0b0a;}
   .modal{position:fixed; inset:0; z-index:80; display:flex; align-items:center; justify-content:center;
     padding:var(--gap-4); background:rgba(10,8,7,.82);}
@@ -213,7 +213,7 @@
 <div class="vignette" aria-hidden="true"></div>
 <div id="app">
   <div id="stageWrap">
-    <canvas id="gameCanvas" draggable="false" aria-label="Area permainan rumah tua" role="img"></canvas>
+    <canvas id="gameCanvas" width="800" height="600" draggable="false" aria-label="Area permainan rumah tua" role="img"></canvas>
   </div>
 
   <div id="hud" aria-hidden="true" hidden>
@@ -464,7 +464,7 @@ const G = {
   player: { x:0, y:0, r:14, facing:1, walkPhase:0, moving:false, speed:120 },
   enemies: [], lenteras: [], collected: 0, timeSec: 0, exitOpen: false,
   lastTs: 0, rafId: null, fps: { frames:0, lastCheck:0, value:60 }, quality: 1,
-  particles: [], dust: [], shakenUntil: 0, shakeX: 0, shakeY: 0
+  particles: [], dust: [], shakenUntil: 0
 };
 const $ = (id) => document.getElementById(id);
 const clamp = (v,min,max)=> v<min?min:(v>max?max:v);
@@ -588,9 +588,11 @@ function moveWithCollision(ent, dx, dy){
 function resizeCanvas(){
   if(!canvas || !ctx2d) return;
   const rect = canvas.getBoundingClientRect();
+  let w = rect.width, h = rect.height;
+  if(w < 10 || h < 10){ w = window.innerWidth; h = window.innerHeight; }
   dpr = Math.min(window.devicePixelRatio || 1, 2);
-  viewW = Math.max(1, Math.floor(rect.width));
-  viewH = Math.max(1, Math.floor(rect.height));
+  viewW = Math.max(10, Math.floor(w));
+  viewH = Math.max(10, Math.floor(h));
   canvas.width = Math.floor(viewW * dpr);
   canvas.height = Math.floor(viewH * dpr);
   ctx2d.setTransform(1,0,0,1,0,0);
@@ -611,13 +613,12 @@ function spawnParticles(x,y,count,color,speed){
 }
 function initDust(){
   G.dust = [];
-  const n = 40;
-  for(let i=0;i<n;i++){
-    G.dust.push({ x: Math.random()*viewW, y: Math.random()*viewH, vx: (Math.random()-0.5)*8, vy: (Math.random()-0.5)*8, r: 0.6+Math.random()*1.2, a: 0.15+Math.random()*0.25, phase: Math.random()*Math.PI*2 });
+  for(let i=0;i<40;i++){
+    G.dust.push({ x: Math.random()*viewW, y: Math.random()*viewH, vx: (Math.random()-0.5)*8, vy: (Math.random()-0.5)*8, r: 0.6+Math.random()*1.2, a: 0.15+Math.random()*0.25 });
   }
 }
 function initGame(){
-  // [SPAWN VALIDATION] Player spawn (2.5,2.5) tile (2,2). MAP[2][2] === 0. Walkable 4 arah dari tile: (1,2)=0,(3,2)=0,(2,1)=0,(2,3)=1 — setidaknya tiga arah terbuka.
+  // [SPAWN VALIDATION] Player spawn (2.5,2.5) tile (2,2). MAP[2][2] === 0. Walkable 4 arah.
   G.player.x = 2.5*TILE; G.player.y = 2.5*TILE; G.player.r = 14; G.player.walkPhase = 0;
   if(circleHitsWall(G.player.x, G.player.y, G.player.r)){ G.player.x = 2*TILE + TILE/2; G.player.y = 2*TILE + TILE/2; }
   G.lenteras = LENTERA_SPOTS.map((s,i)=>({ id:i, x:s.col*TILE+TILE/2, y:s.row*TILE+TILE/2, r:12, taken:false, flicker:Math.random()*Math.PI*2 }));
@@ -629,7 +630,6 @@ function initGame(){
   updateHud(); resizeCanvas();
 }
 
-/* ---------- RENDER ---------- */
 function drawFloor(offX, offY){
   for(let row=0; row<ROWS; row++){
     for(let col=0; col<COLS; col++){
@@ -638,7 +638,6 @@ function drawFloor(offX, offY){
       if(t === 1){
         ctx2d.fillStyle = "#2f2822"; ctx2d.fillRect(x,y,TILE,TILE);
         ctx2d.fillStyle = "#241e19"; ctx2d.fillRect(x+3,y+3,TILE-6,TILE-6);
-        // retak kecil deterministik
         ctx2d.strokeStyle = "rgba(0,0,0,.35)"; ctx2d.lineWidth = 1;
         ctx2d.beginPath();
         ctx2d.moveTo(x + 8 + (col*7)%12, y + 6);
@@ -688,7 +687,6 @@ function drawPlayer(p, t){
   ctx2d.fillStyle = "#e7ddcc"; ctx2d.beginPath(); ctx2d.arc(0,0,11,0,Math.PI*2); ctx2d.fill();
   ctx2d.fillStyle = "#3a322b"; ctx2d.beginPath(); ctx2d.arc(0,0,7,0,Math.PI*2); ctx2d.fill();
   ctx2d.fillStyle = "#c9a25e"; ctx2d.beginPath(); ctx2d.arc(p.facing*4,0,2.5,0,Math.PI*2); ctx2d.fill();
-  // aura lilin
   const grd = ctx2d.createRadialGradient(0,0,4,0,0,26);
   grd.addColorStop(0,"rgba(201,162,94,.25)"); grd.addColorStop(1,"rgba(201,162,94,0)");
   ctx2d.fillStyle = grd; ctx2d.beginPath(); ctx2d.arc(0,0,26,0,Math.PI*2); ctx2d.fill();
@@ -706,7 +704,6 @@ function drawLentera(l, t){
 }
 function drawEnemy(e, t){
   const wobble = Math.sin(e.phase)*2;
-  // trail asap
   for(let i=0;i<e.trail.length;i++){
     const tr = e.trail[i];
     ctx2d.fillStyle = "rgba(20,17,15,"+(tr.a*0.5)+")";
@@ -724,11 +721,11 @@ function drawEnemy(e, t){
 }
 function render(t){
   if(!ctx2d) return;
+  if(viewW < 10 || viewH < 10) resizeCanvas();
   ctx2d.clearRect(0,0,viewW,viewH);
   ctx2d.fillStyle = "#0d0b0a"; ctx2d.fillRect(0,0,viewW,viewH);
   const offX = (viewW - COLS*TILE)/2, offY = (viewH - ROWS*TILE)/2;
   ctx2d.save();
-  // shake
   const shake = G.shakenUntil > t ? Math.sin(t*60)*3 : 0;
   ctx2d.translate(offX + shake, offY + Math.sin(t*47)*2);
   drawFloor(0,0);
@@ -736,14 +733,12 @@ function render(t){
   for(const l of G.lenteras) drawLentera(l,t);
   for(const e of G.enemies) drawEnemy(e,t);
   drawPlayer(G.player,t);
-  // partikel
   for(const p of G.particles){
     ctx2d.globalAlpha = Math.max(0, p.life/p.max);
     ctx2d.fillStyle = p.color;
     ctx2d.beginPath(); ctx2d.arc(p.x,p.y,p.size,0,Math.PI*2); ctx2d.fill();
   }
   ctx2d.globalAlpha = 1;
-  // debu
   for(const d of G.dust){
     ctx2d.globalAlpha = d.a;
     ctx2d.fillStyle = "#e7ddcc";
@@ -752,18 +747,15 @@ function render(t){
   ctx2d.globalAlpha = 1;
   ctx2d.restore();
 
-  // lapisan gelap + lubang cahaya (light holes)
   ctx2d.save();
   ctx2d.fillStyle = "rgba(8,6,5,.72)";
   ctx2d.fillRect(0,0,viewW,viewH);
   ctx2d.globalCompositeOperation = "destination-out";
-  // cahaya pemain
   const px = G.player.x + offX, py = G.player.y + offY;
   const r1 = 150 + Math.sin(t*2)*6;
   let grd = ctx2d.createRadialGradient(px,py,10,px,py,r1);
   grd.addColorStop(0,"rgba(255,235,190,1)"); grd.addColorStop(0.55,"rgba(255,235,190,.55)"); grd.addColorStop(1,"rgba(255,235,190,0)");
   ctx2d.fillStyle = grd; ctx2d.beginPath(); ctx2d.arc(px,py,r1,0,Math.PI*2); ctx2d.fill();
-  // cahaya lentera tersisa
   for(const l of G.lenteras){
     if(l.taken) continue;
     const lx = l.x + offX, ly = l.y + offY;
@@ -772,7 +764,6 @@ function render(t){
     grd.addColorStop(0,"rgba(255,220,150,1)"); grd.addColorStop(0.5,"rgba(255,220,150,.5)"); grd.addColorStop(1,"rgba(255,220,150,0)");
     ctx2d.fillStyle = grd; ctx2d.beginPath(); ctx2d.arc(lx,ly,lr,0,Math.PI*2); ctx2d.fill();
   }
-  // pintu keluar bercahaya bila terbuka
   if(G.exitOpen){
     const ex = 1*TILE + TILE/2 + offX, ey = 11*TILE + TILE/2 + offY;
     grd = ctx2d.createRadialGradient(ex,ey,4,ex,ey,110);
@@ -781,13 +772,11 @@ function render(t){
   }
   ctx2d.restore();
 
-  // vignette tambahan
   const vg = ctx2d.createRadialGradient(viewW/2,viewH/2,Math.min(viewW,viewH)*0.22, viewW/2,viewH/2,Math.max(viewW,viewH)*0.8);
   vg.addColorStop(0,"rgba(0,0,0,0)"); vg.addColorStop(1,"rgba(0,0,0,.6)");
   ctx2d.fillStyle = vg; ctx2d.fillRect(0,0,viewW,viewH);
 }
 
-/* ---------- UPDATE ---------- */
 function update(dt, t){
   if(!ctx2d) return;
   const p = G.player;
@@ -816,10 +805,7 @@ function update(dt, t){
       if(state.hapticOn && navigator.vibrate){ try{ navigator.vibrate(20); }catch(e){} }
       updateHud();
       showToast("Lentera diambil ("+G.collected+"/"+MAX_LENTERA+")");
-      if(G.collected >= MAX_LENTERA){
-        G.exitOpen = true;
-        showToast("Pintu depan terbuka. Keluar sekarang.");
-      }
+      if(G.collected >= MAX_LENTERA){ G.exitOpen = true; showToast("Pintu depan terbuka. Keluar sekarang."); }
     }
   }
   if(isExitTile(1,11) && G.exitOpen){
@@ -843,16 +829,12 @@ function update(dt, t){
     moveWithCollision(e, e.dirX*spd, e.dirY*spd);
     if(Math.abs(e.x-beforeX)<0.001 && Math.abs(e.y-beforeY)<0.001){ e.thinkTimer = 0; }
     e.phase += dt*2;
-    // trail
     e.trail.push({ x:e.x, y:e.y, r: e.r*0.8, a: 0.6 });
     if(e.trail.length > 10) e.trail.shift();
     for(const tr of e.trail){ tr.a -= dt*0.6; tr.r *= (1 - dt*0.2); }
-    if(d < TILE*5 && Math.random() < dt*4){
-      spawnParticles(e.x, e.y, 1, "rgba(20,17,15,.9)", 10);
-    }
+    if(d < TILE*5 && Math.random() < dt*4){ spawnParticles(e.x, e.y, 1, "rgba(20,17,15,.9)", 10); }
     if(dist2(p.x,p.y,e.x,e.y) < (p.r+e.r+2)*(p.r+e.r+2)){ triggerGameover(); return; }
   }
-  // update partikel
   for(let i=G.particles.length-1;i>=0;i--){
     const pt = G.particles[i];
     pt.x += pt.vx*dt; pt.y += pt.vy*dt;
@@ -899,6 +881,7 @@ function setMode(mode){
     showScreen(""); if(hud) hud.hidden = false;
     G.lastTs = 0; if(!G.rafId) G.rafId = requestAnimationFrame(loop);
     requestWakeLock(); AudioCtl.resume(); AudioCtl.drone();
+    requestAnimationFrame(()=>{ resizeCanvas(); });
   } else {
     if(hud) hud.hidden = true;
   }
@@ -949,7 +932,6 @@ function toggleFullscreen(){
 }
 document.addEventListener("fullscreenchange", resizeCanvas);
 
-/* ---------- BINDING UI ---------- */
 (function(){
   let confirmCallback = null;
   function openConfirm(title,msg,cb){ $("confirmTitle").textContent = title; $("confirmMsg").textContent = msg; confirmCallback = cb; $("modalConfirm").hidden = false; $("btnConfirmNo").focus(); }
